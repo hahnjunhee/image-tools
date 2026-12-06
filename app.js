@@ -1,3 +1,4 @@
+import {createPolicy,CATEGORIES,auditFile} from './meta/index.js';
 import { compress } from './engine.js';
 import { zip } from './zip.js';
 
@@ -60,7 +61,7 @@ function updateSettings() {
   const original = form.elements.preset.value === '3';
   el('compression').hidden = original;
   el('advanced').hidden = original;
-  if (original) { el('policy').textContent = '원본 유지 · 메타데이터 엔진 통합 대기'; resetResults(); el('run').disabled = true; return; }
+  if (original) { el('policy').textContent = '원본 유지 · 재인코딩 없음'; resetResults(); el('run').disabled = !files.length; return; }
   el('run').disabled = !files.length;
   const [, side, quality, , , format] = presets[form.elements.preset.value];
   el('limit').hidden = form.elements.mode.value === 'auto';
@@ -70,14 +71,14 @@ function updateSettings() {
     (el('format').value.split('/')[1] || format).replace('jpeg', 'jpg').toUpperCase();
   resetResults();
 }
-form.addEventListener('input', event=>{if(!el('privacy').contains(event.target))updateSettings();});
+form.addEventListener('input', event=>{if(!el('privacy').contains(event.target))updateSettings();else resetResults();});
 updateSettings();
 
 function select(list) {
   if (busy) return;
   files = Array.from(list).slice(0, 50);
   resetResults();
-  el('run').disabled = !files.length || form.elements.preset.value === '3';
+  el('run').disabled = !files.length;
   el('selection').textContent = files.length ? files.length + '장 · ' + sizeLabel(total(files)) +
     (list.length > 50 ? ' · 처음 50장 선택됨' : '') : '';
 }
@@ -114,7 +115,7 @@ function download(blob, name) {
 function lock(value) {
   busy = value;
   el('files').disabled = value;
-  el('run').disabled = value || !files.length || form.elements.preset.value === '3';
+  el('run').disabled = value || !files.length;
   el('save').disabled = value || !output.some(x=>x.selected);
   for (const control of form.elements) {
     control.disabled = value || (control === el('size') && el('limit').hidden);
@@ -122,13 +123,14 @@ function lock(value) {
 }
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  if (busy || !files.length || form.elements.preset.value === '3') return;
+  if (busy || !files.length) return;
   resetResults();
-  const [, side, quality, minSide, minQuality, format] = presets[form.elements.preset.value];
-  const policy = { returnCandidate:true, side: Number(el('side').value) || side, quality, minSide, minQuality,
+  const index=Number(form.elements.preset.value);
+  const [, side, quality, minSide, minQuality, format] = presets[index] || presets[0];
+  const policy = { original:index===3, metaPolicy:createPolicy(['general','share','document','original'][index],{remove:Object.fromEntries(CATEGORIES.map((key,i)=>[key,privacyState[index][i]]))}), returnCandidate:true, side: Number(el('side').value) || side, quality, minSide, minQuality,
     type: el('format').value || 'image/' + format,
     ...(form.elements.preset.value === '2' ? {maxPixels:6000000,minPixels:1500000,minShort:800} : {}) };
-  const mode = form.elements.mode.value;
+  const mode = index===3?'auto':form.elements.mode.value;
   const limit = mode === 'auto' ? Infinity : Math.floor(Number(el('size').value) *
     (el('unit').value === 'MB' ? 1000000 : 1000));
   const prefix = safeName(el('prefix').value);
@@ -142,15 +144,16 @@ form.addEventListener('submit', async event => {
       el('report').textContent = (index + 1) + ' / ' + files.length + ' 처리 중';
       const budget = mode === 'total' ? Math.max(0, Math.floor((limit - used) / (files.length - index))) : limit;
       try {
-        const { blob, width, height, overLimit } = await compress(file, policy, budget);
+        const result = await compress(file, policy, budget);
+        const {blob,width,height,overLimit}=result;
         const stem = prefix ? prefix + '-' + String(index + 1).padStart(2, '0') :
           safeName(file.name.replace(/\.[^.]+$/, '')) || 'image';
-        const extension = policy.type === 'image/jpeg' ? '.jpg' : '.webp';
+        const extension = blob.type === 'image/jpeg' ? '.jpg' : blob.type==='image/png'?'.png':'.webp';
         let name = stem + extension, duplicate = 2;
         while (names.has(name.toLowerCase())) name = stem + '-' + duplicate++ + extension;
         names.add(name.toLowerCase());
         if (!overLimit) used += blob.size;
-        output.push({ blob, name, file, width, height, overLimit:!!overLimit, selected:!overLimit });
+        output.push({ ...result, name, file, overLimit:!!overLimit, selected:!overLimit });
       } catch (error) {
         addLine('errors', file.name + ' · ' + error.message);
       }
@@ -169,8 +172,9 @@ function renderResults() {
     const label=document.createElement('label');
     const check=Object.assign(document.createElement('input'),{type:'checkbox',checked:result.selected,disabled:busy});
     check.addEventListener('change',()=>{result.selected=check.checked;renderResults();});
-    label.append(check,' '+result.name+' · '+sizeLabel(result.blob.size)+' · '+result.width+' × '+result.height+(result.overLimit?' · 기준 초과':''));
+    label.append(check,' '+result.name+' · '+sizeLabel(result.blob.size)+(result.width?' · '+result.width+' × '+result.height:'')+(result.overLimit?' · 기준 초과':''));
     item.append(label);
+    if(result.report){const detail=document.createElement('details');const summary=document.createElement('summary');summary.textContent='메타데이터 · 제거 '+result.report.removed.length+' · 유지 '+result.report.kept.length+' · 보존 실패 '+result.report.preservationFailed.length;detail.append(summary);for(const entry of result.report.items){const p=document.createElement('p');p.textContent=entry.label+' · '+({'removed':'제거','kept':'유지','not-present':'없음','preservation-failed':'보존 실패','verification-failed':'검증 실패'}[entry.outcome]||entry.outcome)+(entry.detail?' · '+entry.detail:'');detail.append(p);}for(const w of [...result.report.warnings,...result.report.special]){const p=document.createElement('p');p.textContent=w.message||w.kind+' · '+w.action;detail.append(p);}item.append(detail);}
   }
   el('all').hidden=!output.length; el('all').open=true;
   el('retryPanel').hidden=!exceeded.length;
@@ -211,8 +215,8 @@ el('save').addEventListener('click',async()=>{
   const over=selected.some(x=>x.overLimit)||(batch?.mode==='total'&&total(selected.map(x=>x.blob))>batch.limit);
   if((over||selected.length!==files.length)&&!confirm('저장 '+selected.length+'/'+files.length+'장'+(over?' · 용량 기준 초과 포함':'')+'. 계속할까요?'))return;
   lock(true);
-  try{if(selected.length===1)download(selected[0].blob,selected[0].name);else download(await zip(selected),'image-tools.zip');}
-  catch{addLine('errors','ZIP을 만들 수 없습니다.');}
+  try{for(const x of selected){const audit=auditFile(new Uint8Array(await x.blob.arrayBuffer()),x.metaPolicy,x.expect);if(!audit.pass)throw Error('최종 개인정보 감사 실패: '+x.name);}if(selected.length===1)download(selected[0].blob,selected[0].name);else download(await zip(selected),'image-tools.zip');}
+  catch(error){addLine('errors','저장 차단: '+error.message);}
   finally{lock(false);renderResults();}
 });
 
