@@ -28,7 +28,7 @@ async function verifyFormat(file) {
 }
 
 export async function compress(file, policy, limit = Infinity) {
-  if (file.size > 40 * 1024 * 1024) throw Error('원본 파일이 40 MB를 초과합니다');
+  if (file.size > 40_000_000) throw Error('원본 파일이 40 MB를 초과합니다');
   await verifyFormat(file);
   let bitmap;
   try {
@@ -45,6 +45,7 @@ export async function compress(file, policy, limit = Infinity) {
     const requestedFloor = Math.max(policy.minSide || 1, policy.minShort ? Math.ceil(longest * policy.minShort / shortest) : 1, policy.minPixels ? Math.ceil(longest * Math.sqrt(policy.minPixels / (bitmap.width * bitmap.height))) : 1);
     const minSide = Math.min(side, requestedFloor);
     let closest;
+    if (!Number.isFinite(side) || side < 1 || !Number.isFinite(minSide) || minSide < 1) throw Error('잘못된 해상도 설정');
     const encode = async quality => {
       const blob = await new Promise(resolve => canvas.toBlob(resolve, policy.type, quality));
       if (!blob || blob.type !== policy.type) throw Error('이 브라우저에서 선택한 형식으로 저장할 수 없습니다');
