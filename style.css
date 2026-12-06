@@ -1,0 +1,36 @@
+:root{font:16px system-ui,sans-serif;color:#152344;background:#f4f6fb;--accent:#254dc5;--line:#d8e1f1}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0}
+main,.actions{max-width:700px;margin:auto;padding:0 16px}
+main{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;margin:26px 0 18px}
+h1{font-size:clamp(2rem,7vw,2.65rem);letter-spacing:-.055em;margin:0}
+h2{font-size:1.1rem;margin:0}
+p{margin:.5em 0;color:#425577}
+.panel{background:#fff;border:1px solid var(--line);border-radius:18px;margin:12px 0;padding:16px}
+.drop{text-align:center;border-style:dashed;background:#edf2ff}
+.drop.drag{border-color:var(--accent);background:#e0e9ff}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop label,button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--line);background:white;color:var(--accent)}
+.drop:focus-within{outline:2px solid var(--accent)}
+fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}
+legend{padding:0;margin-bottom:8px;font-weight:750}
+.presets,.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.presets label,.modes label{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;border:1px solid var(--line);border-radius:9px;position:relative;padding:5px;font-size:.9rem;cursor:pointer}
+.presets input,.modes input{position:absolute;opacity:0}
+label:has(input:checked){background:#e9efff;border-color:#4770dc;color:#153892;font-weight:700}
+label:has(input:focus-visible){outline:2px solid var(--accent)}
+details{border-top:1px solid var(--line);padding:8px 0}
+summary{cursor:pointer;padding:6px 0;font-weight:650}
+details label{display:block;margin-top:8px}
+select,input:not([type=radio],[type=file]){font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px;max-width:100%}
+input[type=number]{width:104px}
+#limit{margin-top:10px}
+li{overflow-wrap:anywhere;margin:.4em 0}
+a{color:#2149b8}
+footer{position:fixed;bottom:0;inset-inline:0;background:#fff;border-top:1px solid var(--line);padding:9px 0 calc(9px + env(safe-area-inset-bottom))}
+.actions{display:flex;gap:8px}
+.actions button{flex:1}
+#save,.drop label{color:white;background:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
