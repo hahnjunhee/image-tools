@@ -34,3 +34,6 @@ footer{position:fixed;bottom:0;inset-inline:0;background:#fff;border-top:1px sol
 .actions button{flex:1}
 #save,.drop label{color:white;background:var(--accent)}
 button:disabled{opacity:.45;cursor:default}
+
+/* Smart Compact v2.5 */
+main,.actions{padding-inline:10px}header{margin:12px 0 8px}h1{font-size:1.65rem}header p{font-size:.75rem;margin:0}.panel{padding:10px;margin:7px 0;border-radius:12px}fieldset{margin-bottom:8px}legend{font-size:.85rem;margin-bottom:4px}.presets{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.presets label{font-size:clamp(.68rem,2.7vw,.88rem);padding:2px;white-space:nowrap}.drop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:left}.drop p{font-size:.75rem;margin:0}#policy,#selectedSummary,#report{font-size:.8rem}details{padding:4px 0}.retry-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.retry-row select{flex:1;min-width:0}#items{padding-left:0;list-style:none}#items label{display:flex;align-items:center;gap:6px;font-size:.82rem}#items input{flex:none}#retryPanel{border-top:1px solid var(--line);padding-top:8px}#retryPanel p{font-size:.75rem}
