@@ -1,7 +1,7 @@
 const prefix = 'image-tools-';
-const version = prefix + 'v1.1.0-dev1';
+const version = prefix + 'v1.1.0-dev2';
 const shell = ['index.html', 'style.css', 'app.js', 'engine.js', 'zip.js',
-  'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+  ...['index','policy','bytes','exif','xmp','iptc','jpeg','png','webp','model','select','audit'].map(n=>'meta/'+n+'.js'), 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const scope = self.registration.scope;
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(version).then(cache => cache.addAll(shell.map(path=>new Request(new URL(path,scope),{cache:'reload'})))));
