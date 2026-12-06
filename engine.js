@@ -39,8 +39,12 @@ export async function compress(file, policy, limit = Infinity) {
   const canvas = document.createElement('canvas');
   try {
     if (bitmap.width * bitmap.height > 40_000_000) throw Error('원본이 4,000만 화소를 초과합니다');
-    let side = Math.min(policy.side, Math.max(bitmap.width, bitmap.height));
-    const minSide = Math.min(side, policy.minSide);
+    const longest = Math.max(bitmap.width, bitmap.height), shortest = Math.min(bitmap.width, bitmap.height);
+    const maxByPixels = policy.maxPixels ? Math.floor(longest * Math.sqrt(policy.maxPixels / (bitmap.width * bitmap.height))) : longest;
+    let side = Math.min(policy.side, longest, maxByPixels);
+    const requestedFloor = Math.max(policy.minSide || 1, policy.minShort ? Math.ceil(longest * policy.minShort / shortest) : 1, policy.minPixels ? Math.ceil(longest * Math.sqrt(policy.minPixels / (bitmap.width * bitmap.height))) : 1);
+    const minSide = Math.min(side, requestedFloor);
+    let closest;
     const encode = async quality => {
       const blob = await new Promise(resolve => canvas.toBlob(resolve, policy.type, quality));
       if (!blob || blob.type !== policy.type) throw Error('이 브라우저에서 선택한 형식으로 저장할 수 없습니다');
@@ -56,8 +60,10 @@ export async function compress(file, policy, limit = Infinity) {
       }
       context.drawImage(bitmap, 0, 0, width, height);
       const preferred = await encode(policy.quality);
+      if (!closest || preferred.size < closest.blob.size) closest = {blob: preferred, width, height};
       if (preferred.size <= limit) return { blob: preferred, width, height };
       const minimum = await encode(policy.minQuality);
+      if (minimum.size < closest.blob.size) closest = {blob: minimum, width, height};
       if (minimum.size <= limit) {
         let best = minimum, low = policy.minQuality, high = policy.quality;
         for (let step = 0; step < 6; step++) {
@@ -68,7 +74,10 @@ export async function compress(file, policy, limit = Infinity) {
         }
         return { blob: best, width, height };
       }
-      if (side === minSide) throw Error('프리셋의 최소 화질과 해상도에서 용량 제한을 맞출 수 없습니다');
+      if (side === minSide) {
+        if (policy.returnCandidate) return {...closest, overLimit: true};
+        throw Error('프리셋의 최소 화질과 해상도에서 용량 제한을 맞출 수 없습니다');
+      }
       side = Math.max(minSide, Math.floor(side * 0.8));
     }
   } finally {
