@@ -1,3 +1,4 @@
+import * as M from './meta/index.js';
 // Aspect-ratio rule adapted from my-claude app/collect/files.js.
 export function planImageResize(width, height, max = 1600) {
   const scale = Math.min(1, max / Math.max(width, height));
@@ -29,6 +30,15 @@ async function verifyFormat(file) {
 
 export async function compress(file, policy, limit = Infinity) {
   if (file.size > 40_000_000) throw Error('원본 파일이 40 MB를 초과합니다');
+  const source = new Uint8Array(await file.arrayBuffer());
+  const metaPolicy = policy.metaPolicy || M.createPolicy('share');
+  if(policy.original){
+    const result=M.applyOriginal(source,metaPolicy);
+    if(!result.ok)throw Error(result.message);
+    return {blob:new Blob([result.bytes],{type:'image/'+result.format}),report:result.report,expect:result.expect,metaPolicy,overLimit:false};
+  }
+  const ks=M.extractKeepSet(source,metaPolicy);
+  if(!ks.ok)throw Error(ks.message);
   await verifyFormat(file);
   let bitmap;
   try {
@@ -46,10 +56,15 @@ export async function compress(file, policy, limit = Infinity) {
     const minSide = Math.min(side, requestedFloor);
     let closest;
     if (!Number.isFinite(side) || side < 1 || !Number.isFinite(minSide) || minSide < 1) throw Error('잘못된 해상도 설정');
+    let type=policy.type;
     const encode = async quality => {
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, policy.type, quality));
-      if (!blob || blob.type !== policy.type) throw Error('이 브라우저에서 선택한 형식으로 저장할 수 없습니다');
-      return blob;
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, type, quality));
+      if (!blob || blob.type !== type) throw Error('이 브라우저에서 선택한 형식으로 저장할 수 없습니다');
+      const result=M.insertKeepSet(new Uint8Array(await blob.arrayBuffer()),ks.keepSet,metaPolicy);
+      if(!result.ok)throw Error(result.message);
+      const final=new Blob([result.bytes],{type:'image/'+result.format});
+      final.meta={report:result.report,expect:result.expect,metaPolicy};
+      return final;
     };
     while (true) {
       const { width, height } = planImageResize(bitmap.width, bitmap.height, side);
@@ -62,7 +77,7 @@ export async function compress(file, policy, limit = Infinity) {
       context.drawImage(bitmap, 0, 0, width, height);
       const preferred = await encode(policy.quality);
       if (!closest || preferred.size < closest.blob.size) closest = {blob: preferred, width, height};
-      if (preferred.size <= limit) return { blob: preferred, width, height };
+      if (preferred.size <= limit) return { blob: preferred, width, height, ...preferred.meta };
       const minimum = await encode(policy.minQuality);
       if (minimum.size < closest.blob.size) closest = {blob: minimum, width, height};
       if (minimum.size <= limit) {
@@ -73,10 +88,10 @@ export async function compress(file, policy, limit = Infinity) {
           if (blob.size <= limit) { best = blob; low = quality; }
           else high = quality;
         }
-        return { blob: best, width, height };
+        return { blob: best, width, height, ...best.meta };
       }
       if (side === minSide) {
-        if (policy.returnCandidate) return {...closest, overLimit: true};
+        if (policy.returnCandidate) return {...closest, ...closest.blob.meta, overLimit: true};
         throw Error('프리셋의 최소 화질과 해상도에서 용량 제한을 맞출 수 없습니다');
       }
       side = Math.max(minSide, Math.floor(side * 0.8));
