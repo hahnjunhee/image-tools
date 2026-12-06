@@ -1,5 +1,5 @@
 const prefix = 'image-tools-';
-const version = prefix + 'v1.1.0-dev3';
+const version = prefix + 'v1.1.0-rc1';
 const shell = ['index.html', 'style.css', 'app.js', 'engine.js', 'zip.js',
   ...['index','policy','bytes','exif','xmp','iptc','jpeg','png','webp','model','select','audit'].map(n=>'meta/'+n+'.js'), 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const scope = self.registration.scope;
@@ -24,3 +24,5 @@ self.addEventListener('fetch', event => {
     return (await cache.match(new URL(relative, scope))) || fetch(request);
   })());
 });
+
+self.addEventListener('message',event=>{if(event.data?.type==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting());});
