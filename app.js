@@ -158,7 +158,7 @@ form.addEventListener('submit', async event => {
         if (!overLimit) used += blob.size;
         output.push({ ...result, name, file, overLimit:!!overLimit, selected:!overLimit });
       } catch (error) {
-        addLine('errors', file.name + ' · ' + error.message);
+        addLine('errors', file.name + ' · ' + (policy.original && /꼬리|tail|모션/i.test(error.message)?'원본 유지 불가: 특수 이미지 또는 추가 데이터가 포함되어 있습니다. 일반 압축 모드를 선택하면 추가 데이터가 손실될 수 있습니다.':error.message));
       }
     }
     renderResults();
@@ -177,6 +177,7 @@ function renderResults() {
     check.addEventListener('change',()=>{result.selected=check.checked;renderResults();});
     label.append(check,' '+result.name+' · '+sizeLabel(result.blob.size)+(result.width?' · '+result.width+' × '+result.height:'')+(result.overLimit?' · 기준 초과':''));
     item.append(label);
+    if(result.report?.warnings?.some(w=>w.code==='webp-fallback')){const warning=document.createElement('p');warning.className='format-warning';warning.textContent='WebP 미지원 · JPG로 저장';item.append(warning);}
     if(result.report){const detail=document.createElement('details');const summary=document.createElement('summary');summary.textContent='메타데이터 · 제거 '+result.report.removed.length+' · 유지 '+result.report.kept.length+' · 보존 실패 '+result.report.preservationFailed.length;detail.append(summary);for(const entry of result.report.items){const p=document.createElement('p');p.textContent=entry.label+' · '+({'removed':'제거','kept':'유지','not-present':'없음','preservation-failed':'보존 실패','verification-failed':'검증 실패'}[entry.outcome]||entry.outcome)+(entry.detail?' · '+entry.detail:'');detail.append(p);}for(const w of [...result.report.warnings,...result.report.special]){const p=document.createElement('p');p.textContent=w.message||w.kind+' · '+w.action;detail.append(p);}item.append(detail);}
   }
   el('all').hidden=!output.length; el('all').open=true;
@@ -238,5 +239,18 @@ el('install').addEventListener('click', async () => {
 });
 window.addEventListener('appinstalled', () => { el('install').hidden = true; });
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(error => console.warn('오프라인 캐시 설정 실패', error));
+  let pendingUpdate, reloadRequested=false;
+  const updateButton=el('updateApp');
+  function offer(worker){if(worker){pendingUpdate=worker;updateButton.hidden=false;}}
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloadRequested)location.reload();});
+  updateButton.addEventListener('click',()=>{
+    if(busy||!pendingUpdate)return;
+    if((files.length||output.length)&&!confirm('업데이트하면 현재 선택과 결과가 초기화됩니다. 계속할까요?'))return;
+    reloadRequested=true;pendingUpdate.postMessage({type:'ACTIVATE_UPDATE'});
+  });
+  navigator.serviceWorker.register('./sw.js').then(reg=>{
+    if(navigator.serviceWorker.controller)offer(reg.waiting);
+    reg.addEventListener('updatefound',()=>{const worker=reg.installing;worker?.addEventListener('statechange',()=>{if(worker.state==='installed'&&navigator.serviceWorker.controller)offer(worker);});});
+    reg.update().catch(()=>{});
+  }).catch(error=>console.warn('오프라인 캐시 설정 실패',error));
 }
