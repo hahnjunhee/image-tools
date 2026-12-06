@@ -40,7 +40,7 @@ for(const button of document.querySelectorAll('[data-privacy]'))button.addEventL
   if(busy)return;
   const mode=Number(form.elements.preset.value), action=button.dataset.privacy;
   privacyState[mode]=action==='all'?Array(12).fill(true):action==='none'?Array(12).fill(false):action==='strong'?privacyDefaults[mode].map((x,i)=>x||[1,2,11].includes(i)):privacyDefaults[mode].slice();
-  renderPrivacy();
+  renderPrivacy(); resetResults();
 });
 const originalLabel = document.createElement('label');
 const originalInput = Object.assign(document.createElement('input'), {type:'radio',name:'preset',value:'3'});
@@ -202,7 +202,7 @@ el('retry').addEventListener('click',async()=>{
         const next=await compress(x.file,policy,budget);
         if(!next.overLimit||next.blob.size<x.blob.size){
           Object.assign(x,next,{overLimit:!!next.overLimit,selected:!next.overLimit||x.selected});
-          if(method==='webp'){let name=x.name.replace(/\.[^.]+$/,'.webp'),n=2;while(output.some(y=>y!==x&&y.name.toLowerCase()===name.toLowerCase()))name=x.name.replace(/\.[^.]+$/,'-'+n+++'.webp');x.name=name;}
+          if(next.blob.type==='image/webp'){let name=x.name.replace(/\.[^.]+$/,'.webp'),n=2;while(output.some(y=>y!==x&&y.name.toLowerCase()===name.toLowerCase()))name=x.name.replace(/\.[^.]+$/,'-'+n+++'.webp');x.name=name;}
         }
         if(!x.overLimit)remaining-=x.blob.size;
       }catch(error){addLine('errors',x.name+' · 재시도 실패: '+error.message);}
