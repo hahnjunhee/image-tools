@@ -1,0 +1,78 @@
+// Aspect-ratio rule adapted from my-claude app/collect/files.js.
+export function planImageResize(width, height, max = 1600) {
+  const scale = Math.min(1, max / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+async function verifyFormat(file) {
+  const view = new DataView(await file.arrayBuffer());
+  if (view.byteLength < 12) throw Error('지원하지 않거나 손상된 파일');
+  if (view.getUint16(0) === 0xffd8) return;
+  if (view.getUint32(0) === 0x89504e47 && view.getUint32(4) === 0x0d0a1a0a) {
+    for (let offset = 8; offset + 12 <= view.byteLength;) {
+      if (view.getUint32(offset + 4) === 0x6163544c) throw Error('움직이는 PNG는 지원하지 않습니다');
+      offset += view.getUint32(offset) + 12;
+    }
+    return;
+  }
+  if (view.getUint32(0) === 0x52494646 && view.getUint32(8) === 0x57454250) {
+    for (let offset = 12; offset + 8 <= view.byteLength;) {
+      const chunk = view.getUint32(offset);
+      if (chunk === 0x414e494d || chunk === 0x414e4d46) throw Error('움직이는 WebP는 지원하지 않습니다');
+      const length = view.getUint32(offset + 4, true);
+      offset += 8 + length + (length % 2);
+    }
+    return;
+  }
+  throw Error('JPG, PNG, WebP 이미지만 처리할 수 있습니다');
+}
+
+export async function compress(file, policy, limit = Infinity) {
+  if (file.size > 40 * 1024 * 1024) throw Error('원본 파일이 40 MB를 초과합니다');
+  await verifyFormat(file);
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch {
+    throw Error('이미지를 열 수 없습니다');
+  }
+  const canvas = document.createElement('canvas');
+  try {
+    if (bitmap.width * bitmap.height > 40_000_000) throw Error('원본이 4,000만 화소를 초과합니다');
+    let side = Math.min(policy.side, Math.max(bitmap.width, bitmap.height));
+    const minSide = Math.min(side, policy.minSide);
+    const encode = async quality => {
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, policy.type, quality));
+      if (!blob || blob.type !== policy.type) throw Error('이 브라우저에서 선택한 형식으로 저장할 수 없습니다');
+      return blob;
+    };
+    while (true) {
+      const { width, height } = planImageResize(bitmap.width, bitmap.height, side);
+      Object.assign(canvas, { width, height });
+      const context = canvas.getContext('2d', { alpha: policy.type !== 'image/jpeg' });
+      if (policy.type === 'image/jpeg') {
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, width, height);
+      }
+      context.drawImage(bitmap, 0, 0, width, height);
+      const preferred = await encode(policy.quality);
+      if (preferred.size <= limit) return { blob: preferred, width, height };
+      const minimum = await encode(policy.minQuality);
+      if (minimum.size <= limit) {
+        let best = minimum, low = policy.minQuality, high = policy.quality;
+        for (let step = 0; step < 6; step++) {
+          const quality = (low + high) / 2;
+          const blob = await encode(quality);
+          if (blob.size <= limit) { best = blob; low = quality; }
+          else high = quality;
+        }
+        return { blob: best, width, height };
+      }
+      if (side === minSide) throw Error('프리셋의 최소 화질과 해상도에서 용량 제한을 맞출 수 없습니다');
+      side = Math.max(minSide, Math.floor(side * 0.8));
+    }
+  } finally {
+    bitmap.close();
+    canvas.width = canvas.height = 0;
+  }
+}

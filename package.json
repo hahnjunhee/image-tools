@@ -1,0 +1,1 @@
+{"name":"image-tools","version":"1.0.0","private":true,"type":"module","scripts":{"verify":"node --check app.js && node --check engine.js && node --check zip.js && node --check sw.js && node --test"}}

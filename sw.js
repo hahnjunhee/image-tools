@@ -1,0 +1,26 @@
+const prefix = 'image-tools-';
+const version = prefix + 'v1.0.0';
+const shell = ['index.html', 'style.css', 'app.js', 'engine.js', 'zip.js',
+  'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const scope = self.registration.scope;
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(version).then(cache => cache.addAll(shell)));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key.startsWith(prefix) && key !== version) await caches.delete(key);
+    }
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  if (request.method !== 'GET' || !request.url.startsWith(scope)) return;
+  const relative = request.mode === 'navigate' ? 'index.html' : request.url.slice(scope.length);
+  if (!shell.includes(relative)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(version);
+    return (await cache.match(new URL(relative, scope))) || fetch(request);
+  })());
+});
