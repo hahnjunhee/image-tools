@@ -13,7 +13,7 @@
 </head>
 <body>
 <main>
-<header><div><h1>Image Tools</h1><p>사진 압축 · 촬영 정보 제거</p></div><button id="install" hidden>앱 설치</button></header>
+<header><div><h1>Image Tools</h1><p>v1.1 개발판</p></div><button id="install" hidden>앱 설치</button></header>
 <section class="panel drop" id="drop">
 <label for="files">이미지 선택</label><input type="file" id="files" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple>
 <p>JPG, PNG, WebP · 이 기기에서만 처리</p>
@@ -21,17 +21,17 @@
 </section>
 <form id="settings" class="panel">
 <fieldset><legend>사용 목적</legend><div class="presets" id="presets"></div><p id="policy"></p></fieldset>
-<fieldset><legend>압축 방식</legend><div class="modes">
+<fieldset id="compression"><legend>압축 방식</legend><div class="modes">
 <label><input type="radio" name="mode" value="auto" checked>자동 압축</label>
 <label><input type="radio" name="mode" value="each">장당 제한</label>
 <label><input type="radio" name="mode" value="total">전체 제한</label>
 </div><div id="limit" hidden><label>최대 용량 <input id="size" type="number" min="0.001" step="any" value="500" disabled></label> <select id="unit" aria-label="용량 단위"><option>KB</option><option>MB</option></select></div></fieldset>
 <details><summary>파일명 변경</summary><label>공통 이름 <input id="prefix" type="text" maxlength="64" placeholder="예: 여행"></label><p>입력하면 여행-01.webp처럼 번호를 붙입니다.</p></details>
-<details><summary>고급 설정</summary><label>출력 형식 <select id="format"><option value="">프리셋 기본</option><option value="image/webp">WebP</option><option value="image/jpeg">JPG</option></select></label>
+<details id="advanced"><summary>고급 설정</summary><label>출력 형식 <select id="format"><option value="">프리셋 기본</option><option value="image/webp">WebP</option><option value="image/jpeg">JPG</option></select></label>
 <label>긴 변 최대 <input type="number" id="side" min="64" max="4096" placeholder="자동"> px</label>
 <p>원본 EXIF·GPS·IPTC·XMP를 제외하고 저장합니다. JPG의 투명 영역은 흰색으로 채웁니다.</p></details>
 </form>
-<section class="panel" id="results" hidden><h2>처리 결과</h2><p id="report" role="status"></p><ul id="errors"></ul><details id="all" hidden><summary>저장 가능한 이미지</summary><ul id="items"></ul></details></section>
+<section class="panel" id="results" hidden><h2>처리 결과</h2><p id="report" role="status"></p><ul id="errors"></ul><details id="all" hidden><summary>이미지별 결과</summary><ul id="items"></ul></details><div id="retryPanel" hidden><label><input type="checkbox" id="includeOver"> 기준 초과 이미지도 포함</label><div class="retry-row"><select id="retryMethod" aria-label="재압축 방식"><option value="auto">자동 최적화</option><option value="quality">화질 추가 조정</option><option value="resize">해상도 추가 축소</option><option value="webp">WebP 변경</option></select><button type="button" id="retry">초과 이미지만 재압축</button></div><p>재시도 시 가독성이 낮아질 수 있습니다.</p></div><p id="selectedSummary"></p></section>
 </main>
 <footer><div class="actions"><button type="submit" form="settings" id="run" disabled>압축 시작</button><button id="save" disabled>저장</button></div></footer>
 </body></html>
