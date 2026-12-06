@@ -34,3 +34,10 @@ footer{position:fixed;bottom:0;inset-inline:0;background:#fff;border-top:1px sol
 .actions button{flex:1}
 #save,.drop label{color:white;background:var(--accent)}
 button:disabled{opacity:.45;cursor:default}
+
+/* Smart Compact v2.5 */
+main,.actions{padding-inline:10px}header{margin:12px 0 8px}h1{font-size:1.65rem}header p{font-size:.75rem;margin:0}.panel{padding:10px;margin:7px 0;border-radius:12px}fieldset{margin-bottom:8px}legend{font-size:.85rem;margin-bottom:4px}.presets{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.presets label{font-size:clamp(.68rem,2.7vw,.88rem);padding:2px;white-space:nowrap}.drop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:left}.drop p{font-size:.75rem;margin:0}#policy,#selectedSummary,#report{font-size:.8rem}details{padding:4px 0}.retry-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.retry-row select{flex:1;min-width:0}#items{padding-left:0;list-style:none}#items label{display:flex;align-items:center;gap:6px;font-size:.82rem}#items input{flex:none}#retryPanel{border-top:1px solid var(--line);padding-top:8px}#retryPanel p{font-size:.75rem}
+
+#privacyGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 6px}#privacyGrid label{display:flex;align-items:center;min-height:44px;margin:0;font-size:.78rem}#privacyGrid input{margin:0 4px 0 0;flex:none}.privacy-actions,#privacyPresets{display:flex;gap:4px;flex-wrap:wrap}.privacy-actions button,#privacyPresets button{font-size:.75rem;padding:4px 8px;flex:1}#privacy p{font-size:.75rem}#privacyCount{font-size:.75rem;font-weight:400;color:#425577}
+
+summary{min-height:44px;align-content:center}select,input:not([type=radio],[type=file],[type=checkbox]){min-height:44px}#items label,#retryPanel>label{min-height:44px;display:flex;align-items:center}#items label{overflow-wrap:anywhere}.retry-row select{min-width:145px} @media(max-width:360px){.retry-row select,.retry-row button{flex:1 0 100%;width:100%}} #items .format-warning{font-size:.78rem;color:#805500;margin:0 0 4px}

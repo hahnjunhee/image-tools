@@ -1,3 +1,4 @@
+import * as M from './meta/index.js';
 // Aspect-ratio rule adapted from my-claude app/collect/files.js.
 export function planImageResize(width, height, max = 1600) {
   const scale = Math.min(1, max / Math.max(width, height));
@@ -28,7 +29,16 @@ async function verifyFormat(file) {
 }
 
 export async function compress(file, policy, limit = Infinity) {
-  if (file.size > 40 * 1024 * 1024) throw Error('원본 파일이 40 MB를 초과합니다');
+  if (file.size > 40_000_000) throw Error('원본 파일이 40 MB를 초과합니다');
+  const source = new Uint8Array(await file.arrayBuffer());
+  const metaPolicy = policy.metaPolicy || M.createPolicy('share');
+  if(policy.original){
+    const result=M.applyOriginal(source,metaPolicy);
+    if(!result.ok)throw Error(result.message);
+    return {blob:new Blob([result.bytes],{type:'image/'+result.format}),report:result.report,expect:result.expect,metaPolicy,overLimit:false};
+  }
+  const ks=M.extractKeepSet(source,metaPolicy);
+  if(!ks.ok)throw Error(ks.message);
   await verifyFormat(file);
   let bitmap;
   try {
@@ -39,25 +49,44 @@ export async function compress(file, policy, limit = Infinity) {
   const canvas = document.createElement('canvas');
   try {
     if (bitmap.width * bitmap.height > 40_000_000) throw Error('원본이 4,000만 화소를 초과합니다');
-    let side = Math.min(policy.side, Math.max(bitmap.width, bitmap.height));
-    const minSide = Math.min(side, policy.minSide);
+    const longest = Math.max(bitmap.width, bitmap.height), shortest = Math.min(bitmap.width, bitmap.height);
+    const maxByPixels = policy.maxPixels ? Math.floor(longest * Math.sqrt(policy.maxPixels / (bitmap.width * bitmap.height))) : longest;
+    let side = Math.min(policy.side, longest, maxByPixels);
+    const requestedFloor = Math.max(policy.minSide || 1, policy.minShort ? Math.ceil(longest * policy.minShort / shortest) : 1, policy.minPixels ? Math.ceil(longest * Math.sqrt(policy.minPixels / (bitmap.width * bitmap.height))) : 1);
+    const minSide = Math.min(side, requestedFloor);
+    let closest;
+    if (!Number.isFinite(side) || side < 1 || !Number.isFinite(minSide) || minSide < 1) throw Error('잘못된 해상도 설정');
+    let type=policy.type;
+    let fallback=false;
     const encode = async quality => {
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, policy.type, quality));
-      if (!blob || blob.type !== policy.type) throw Error('이 브라우저에서 선택한 형식으로 저장할 수 없습니다');
-      return blob;
+      let blob = await new Promise(resolve => canvas.toBlob(resolve, type, quality));
+      if(type==='image/webp' && (!blob||blob.type!==type)){
+        type='image/jpeg';fallback=true;
+        const ctx=canvas.getContext('2d');ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.globalCompositeOperation='source-over';
+        blob=await new Promise(resolve=>canvas.toBlob(resolve,type,quality));
+      }
+      if (!blob || blob.type !== type) throw Error('이 브라우저에서 선택한 형식으로 저장할 수 없습니다');
+      const result=M.insertKeepSet(new Uint8Array(await blob.arrayBuffer()),ks.keepSet,metaPolicy);
+      if(!result.ok)throw Error(result.message);
+      const final=new Blob([result.bytes],{type:'image/'+result.format});
+      if(fallback)result.report.warnings.push({code:'webp-fallback',message:'WebP 인코딩 미지원으로 JPG 저장'});
+      final.meta={report:result.report,expect:result.expect,metaPolicy};
+      return final;
     };
     while (true) {
       const { width, height } = planImageResize(bitmap.width, bitmap.height, side);
       Object.assign(canvas, { width, height });
-      const context = canvas.getContext('2d', { alpha: policy.type !== 'image/jpeg' });
-      if (policy.type === 'image/jpeg') {
+      const context = canvas.getContext('2d', { alpha: type !== 'image/jpeg' });
+      if (type === 'image/jpeg') {
         context.fillStyle = '#fff';
         context.fillRect(0, 0, width, height);
       }
       context.drawImage(bitmap, 0, 0, width, height);
       const preferred = await encode(policy.quality);
-      if (preferred.size <= limit) return { blob: preferred, width, height };
+      if (!closest || preferred.size < closest.blob.size) closest = {blob: preferred, width, height};
+      if (preferred.size <= limit) return { blob: preferred, width, height, ...preferred.meta };
       const minimum = await encode(policy.minQuality);
+      if (minimum.size < closest.blob.size) closest = {blob: minimum, width, height};
       if (minimum.size <= limit) {
         let best = minimum, low = policy.minQuality, high = policy.quality;
         for (let step = 0; step < 6; step++) {
@@ -66,9 +95,12 @@ export async function compress(file, policy, limit = Infinity) {
           if (blob.size <= limit) { best = blob; low = quality; }
           else high = quality;
         }
-        return { blob: best, width, height };
+        return { blob: best, width, height, ...best.meta };
       }
-      if (side === minSide) throw Error('프리셋의 최소 화질과 해상도에서 용량 제한을 맞출 수 없습니다');
+      if (side === minSide) {
+        if (policy.returnCandidate) return {...closest, ...closest.blob.meta, overLimit: true};
+        throw Error('프리셋의 최소 화질과 해상도에서 용량 제한을 맞출 수 없습니다');
+      }
       side = Math.max(minSide, Math.floor(side * 0.8));
     }
   } finally {

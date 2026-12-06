@@ -1,10 +1,10 @@
 const prefix = 'image-tools-';
-const version = prefix + 'v1.0.0';
+const version = prefix + 'v1.1.0';
 const shell = ['index.html', 'style.css', 'app.js', 'engine.js', 'zip.js',
-  'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+  ...['index','policy','bytes','exif','xmp','iptc','jpeg','png','webp','model','select','audit'].map(n=>'meta/'+n+'.js'), 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const scope = self.registration.scope;
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(version).then(cache => cache.addAll(shell)));
+  event.waitUntil((async()=>{try{const cache=await caches.open(version);await cache.addAll(shell.map(path=>new Request(new URL(path,scope),{cache:'reload'})));}catch(error){await caches.delete(version);throw error;}})());
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
@@ -24,3 +24,5 @@ self.addEventListener('fetch', event => {
     return (await cache.match(new URL(relative, scope))) || fetch(request);
   })());
 });
+
+self.addEventListener('message',event=>{if(event.data?.type==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting());});
