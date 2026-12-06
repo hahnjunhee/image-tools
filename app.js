@@ -20,6 +20,27 @@ for (const [index, [name]] of presets.entries()) {
   label.append(input, name);
   el('presets').append(label);
 }
+const privacyNames=['위치 정보','촬영 일시','기기 정보','기기 식별정보','카메라 설정','작성자 정보','저작권 정보','편집 이력','설명·태그','내장 미리보기','제조사 전용 정보','기타 메타데이터'];
+const privacyDefaults=[[true,false,false,true,false,true,false,true,true,true,true,true],Array(12).fill(true),[true,false,true,true,true,true,true,true,true,true,true,true],[true,false,false,true,false,true,false,true,true,true,true,false]];
+const privacyState=privacyDefaults.map(x=>x.slice());
+function renderPrivacy(){
+  const mode=Number(form.elements.preset.value), values=privacyState[mode];
+  el('privacyCount').textContent=values.filter(Boolean).length+'/12 제거 설정';
+  el('privacyGrid').replaceChildren();
+  privacyNames.forEach((name,i)=>{
+    const label=document.createElement('label'), check=Object.assign(document.createElement('input'),{type:'checkbox',checked:values[i],disabled:busy});
+    check.addEventListener('change',()=>{values[i]=check.checked;el('privacyCount').textContent=values.filter(Boolean).length+'/12 제거 설정';});
+    label.append(check,' '+name);el('privacyGrid').append(label);
+  });
+  el('privacyPresets').hidden=mode!==3;
+  if(mode===3)el('privacy').open=true;
+}
+for(const button of document.querySelectorAll('[data-privacy]'))button.addEventListener('click',()=>{
+  if(busy)return;
+  const mode=Number(form.elements.preset.value), action=button.dataset.privacy;
+  privacyState[mode]=action==='all'?Array(12).fill(true):action==='none'?Array(12).fill(false):action==='strong'?privacyDefaults[mode].map((x,i)=>x||[1,2,11].includes(i)):privacyDefaults[mode].slice();
+  renderPrivacy();
+});
 const originalLabel = document.createElement('label');
 const originalInput = Object.assign(document.createElement('input'), {type:'radio',name:'preset',value:'3'});
 originalLabel.append(originalInput,'원본 유지'); el('presets').append(originalLabel);
@@ -35,6 +56,7 @@ function resetResults() {
   el('selectedSummary').textContent = '';
 }
 function updateSettings() {
+  renderPrivacy();
   const original = form.elements.preset.value === '3';
   el('compression').hidden = original;
   el('advanced').hidden = original;
@@ -48,7 +70,7 @@ function updateSettings() {
     (el('format').value.split('/')[1] || format).replace('jpeg', 'jpg').toUpperCase();
   resetResults();
 }
-form.addEventListener('input', updateSettings);
+form.addEventListener('input', event=>{if(!el('privacy').contains(event.target))updateSettings();});
 updateSettings();
 
 function select(list) {
@@ -135,7 +157,7 @@ form.addEventListener('submit', async event => {
     }
     renderResults();
   } finally {
-    lock(false);
+    lock(false);renderResults();
   }
 });
 function renderResults() {
@@ -152,13 +174,13 @@ function renderResults() {
   }
   el('all').hidden=!output.length; el('all').open=true;
   el('retryPanel').hidden=!exceeded.length;
-  el('retry').disabled=busy;
+  el('retry').disabled=busy;el('includeOver').disabled=busy;el('retryMethod').disabled=busy;
   el('includeOver').checked=!!exceeded.length&&exceeded.every(x=>x.selected);
   el('save').disabled=busy||!selected.length;
   el('save').textContent=selected.length+' / '+files.length+'장 저장';
   el('selectedSummary').textContent='선택 '+selected.length+'장 · '+sizeLabel(total(selected.map(x=>x.blob)));
 }
-el('includeOver').addEventListener('change',()=>{for(const x of output)if(x.overLimit)x.selected=el('includeOver').checked;renderResults();});
+el('includeOver').addEventListener('change',()=>{if(busy)return;for(const x of output)if(x.overLimit)x.selected=el('includeOver').checked;renderResults();});
 el('retry').addEventListener('click',async()=>{
   if(busy||!batch)return;
   const targets=output.filter(x=>x.overLimit), method=el('retryMethod').value;
@@ -189,7 +211,7 @@ el('save').addEventListener('click',async()=>{
   const over=selected.some(x=>x.overLimit)||(batch?.mode==='total'&&total(selected.map(x=>x.blob))>batch.limit);
   if((over||selected.length!==files.length)&&!confirm('저장 '+selected.length+'/'+files.length+'장'+(over?' · 용량 기준 초과 포함':'')+'. 계속할까요?'))return;
   lock(true);
-  try{download(await zip(selected),'image-tools.zip');}
+  try{if(selected.length===1)download(selected[0].blob,selected[0].name);else download(await zip(selected),'image-tools.zip');}
   catch{addLine('errors','ZIP을 만들 수 없습니다.');}
   finally{lock(false);renderResults();}
 });
