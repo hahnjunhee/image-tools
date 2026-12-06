@@ -57,20 +57,27 @@ export async function compress(file, policy, limit = Infinity) {
     let closest;
     if (!Number.isFinite(side) || side < 1 || !Number.isFinite(minSide) || minSide < 1) throw Error('잘못된 해상도 설정');
     let type=policy.type;
+    let fallback=false;
     const encode = async quality => {
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, type, quality));
+      let blob = await new Promise(resolve => canvas.toBlob(resolve, type, quality));
+      if(type==='image/webp' && (!blob||blob.type!==type)){
+        type='image/jpeg';fallback=true;
+        const ctx=canvas.getContext('2d');ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.globalCompositeOperation='source-over';
+        blob=await new Promise(resolve=>canvas.toBlob(resolve,type,quality));
+      }
       if (!blob || blob.type !== type) throw Error('이 브라우저에서 선택한 형식으로 저장할 수 없습니다');
       const result=M.insertKeepSet(new Uint8Array(await blob.arrayBuffer()),ks.keepSet,metaPolicy);
       if(!result.ok)throw Error(result.message);
       const final=new Blob([result.bytes],{type:'image/'+result.format});
+      if(fallback)result.report.warnings.push({code:'webp-fallback',message:'WebP 인코딩 미지원으로 JPG 저장'});
       final.meta={report:result.report,expect:result.expect,metaPolicy};
       return final;
     };
     while (true) {
       const { width, height } = planImageResize(bitmap.width, bitmap.height, side);
       Object.assign(canvas, { width, height });
-      const context = canvas.getContext('2d', { alpha: policy.type !== 'image/jpeg' });
-      if (policy.type === 'image/jpeg') {
+      const context = canvas.getContext('2d', { alpha: type !== 'image/jpeg' });
+      if (type === 'image/jpeg') {
         context.fillStyle = '#fff';
         context.fillRect(0, 0, width, height);
       }
