@@ -1,0 +1,14 @@
+import { chromium, serve, newPage, setPreset, getPrivacy } from './lib.mjs';
+const { srv, url } = await serve(process.env.QA_ROOT, 8807);
+const b = await chromium.launch(); const { page } = await newPage(b, url); const R = {};
+const cnt = async () => (await getPrivacy(page)).filter(Boolean).length;
+const btn = (t, scope) => page.locator(scope + ' button', { hasText: t }).first();
+await page.evaluate(() => document.getElementById('privacy').open = true);
+await setPreset(page, 0); await btn('전체 해제', '.privacy-actions').click(); R.p0_none = await cnt();
+await setPreset(page, 1); R.p1_untouched = await cnt(); await btn('전체 해제', '.privacy-actions').click(); await btn('기본값', '.privacy-actions').click(); R.p1_default = await cnt();
+await setPreset(page, 0); R.p0_stillNone = await cnt(); await btn('전체 선택', '.privacy-actions').click(); R.p0_all = await cnt(); await btn('기본값', '.privacy-actions').click(); R.p0_def = await cnt();
+await setPreset(page, 3); R.p3_visiblePresets = await page.locator('#privacyPresets').isVisible(); R.p3_def = await cnt();
+await btn('강화 보호', '#privacyPresets').click(); R.p3_strong = await cnt(); R.p3_strongVals = (await getPrivacy(page)).map(Number).join('');
+await btn('전체 제거', '#privacyPresets').click(); R.p3_all = await cnt(); await btn('기본 보호', '#privacyPresets').click(); R.p3_basic = await cnt();
+await setPreset(page, 2); R.p2_def = await cnt(); R.p2_presetsVisible = await page.locator('#privacyPresets').isVisible();
+console.log(JSON.stringify(R)); await b.close(); srv.close();
