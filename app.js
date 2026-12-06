@@ -2,19 +2,16 @@ import { compress } from './engine.js';
 import { zip } from './zip.js';
 
 const presets = [
-  ['일상 사진', 1920, .82, 640, .48, 'webp'],
-  ['메신저', 1280, .76, 320, .38, 'webp'],
-  ['이메일 첨부', 1600, .78, 480, .42, 'jpeg'],
-  ['서류·증빙', 2400, .90, 1200, .68, 'jpeg'],
-  ['블로그·웹', 1600, .84, 600, .48, 'webp'],
-  ['인화·보관용', 3200, .93, 1600, .70, 'jpeg'],
+  ['일반 사진', 2048, .85, 1000, .60, 'jpeg'],
+  ['공유·웹', 1600, .75, 640, .45, 'webp'],
+  ['서류·증빙', 4000, .90, 1, .68, 'jpeg'],
 ];
 const el = id => document.getElementById(id);
 const form = el('settings');
 let files = [], output = [], busy = false;
 const total = list => list.reduce((sum, file) => sum + file.size, 0);
-const sizeLabel = bytes => bytes < 1024 ? bytes + ' B' :
-  bytes < 1048576 ? (bytes / 1024).toFixed(1) + ' KB' : (bytes / 1048576).toFixed(2) + ' MB';
+const sizeLabel = bytes => bytes < 1000 ? bytes + ' B' :
+  bytes < 1000000 ? (bytes / 1000).toFixed(1) + ' KB' : (bytes / 1000000).toFixed(2) + ' MB';
 
 for (const [index, [name]] of presets.entries()) {
   const label = document.createElement('label');
@@ -97,10 +94,11 @@ form.addEventListener('submit', async event => {
   resetResults();
   const [, side, quality, minSide, minQuality, format] = presets[form.elements.preset.value];
   const policy = { side: Number(el('side').value) || side, quality, minSide, minQuality,
-    type: el('format').value || 'image/' + format };
+    type: el('format').value || 'image/' + format,
+    ...(form.elements.preset.value === '2' ? {maxPixels:6000000,minPixels:1500000,minShort:800} : {}) };
   const mode = form.elements.mode.value;
   const limit = mode === 'auto' ? Infinity : Math.floor(Number(el('size').value) *
-    (el('unit').value === 'MB' ? 1048576 : 1024));
+    (el('unit').value === 'MB' ? 1000000 : 1000));
   const prefix = safeName(el('prefix').value);
   const names = new Set();
   el('results').hidden = false;
