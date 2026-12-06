@@ -61,6 +61,9 @@ function updateSettings() {
   const original = form.elements.preset.value === '3';
   el('compression').hidden = original;
   el('advanced').hidden = original;
+  for(const control of el('advanced').querySelectorAll('input,select'))control.disabled=original;
+  for(const control of el('compression').querySelectorAll('input,select'))control.disabled=original;
+  el('run').textContent=original?'원본 처리':'압축 시작';
   if (original) { el('policy').textContent = '원본 유지 · 재인코딩 없음'; resetResults(); el('run').disabled = !files.length; return; }
   el('run').disabled = !files.length;
   const [, side, quality, , , format] = presets[form.elements.preset.value];
@@ -118,7 +121,7 @@ function lock(value) {
   el('run').disabled = value || !files.length;
   el('save').disabled = value || !output.some(x=>x.selected);
   for (const control of form.elements) {
-    control.disabled = value || (control === el('size') && el('limit').hidden);
+    control.disabled = value || (form.elements.preset.value==='3'&&(el('advanced').contains(control)||el('compression').contains(control))) || (control === el('size') && el('limit').hidden);
   }
 }
 form.addEventListener('submit', async event => {
@@ -202,7 +205,7 @@ el('retry').addEventListener('click',async()=>{
         const next=await compress(x.file,policy,budget);
         if(!next.overLimit||next.blob.size<x.blob.size){
           Object.assign(x,next,{overLimit:!!next.overLimit,selected:!next.overLimit||x.selected});
-          if(next.blob.type==='image/webp'){let name=x.name.replace(/\.[^.]+$/,'.webp'),n=2;while(output.some(y=>y!==x&&y.name.toLowerCase()===name.toLowerCase()))name=x.name.replace(/\.[^.]+$/,'-'+n+++'.webp');x.name=name;}
+          {const ext=next.blob.type==='image/webp'?'.webp':'.jpg';const stem=x.name.replace(/\.[^.]+$/,'');let name=stem+ext,n=2;while(output.some(y=>y!==x&&y.name.toLowerCase()===name.toLowerCase()))name=stem+'-'+(n++)+ext;x.name=name;}
         }
         if(!x.overLimit)remaining-=x.blob.size;
       }catch(error){addLine('errors',x.name+' · 재시도 실패: '+error.message);}
