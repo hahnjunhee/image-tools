@@ -21,10 +21,10 @@ def publish(tag):
     release['n'] += 1
     text = open(os.path.join(site.dir, 'sw.js'), encoding='utf-8').read()
     current = re.search(r"const version = prefix \+ '([^']+)'", text).group(1)
-    site.edit('sw.js', f"prefix + '{current}'", f"prefix + 'v1.1.0-{tag}'")
+    site.edit('sw.js', f"prefix + '{current}'", f"prefix + '{VERSION}-{tag}'")
     index = open(os.path.join(site.dir, 'index.html'), encoding='utf-8').read()
-    marker = re.search(r'<p>(v1\.1 [^<]*)</p>', index).group(1)
-    site.edit('index.html', f'<p>{marker}</p>', f'<p>v1.1 {tag}</p>')
+    marker = re.search(r'<p>(v[0-9][^<]*)</p>', index).group(1)
+    site.edit('index.html', f'<p>{marker}</p>', f'<p>v{VERSION} {tag}</p>')
 
 
 with sync_playwright() as p:
@@ -36,7 +36,7 @@ with sync_playwright() as p:
         page.reload(); page.wait_for_function('() => !!navigator.serviceWorker.controller')
         state = page.evaluate(state_js)
         check(not state['update'], 'update button shown on first install')
-        check(state['caches'] == ['image-tools-' + VERSION] and 'rc' in VERSION, state)
+        check(state['caches'] == ['image-tools-' + VERSION], state)
         cached = page.evaluate("async () => { const k = (await caches.keys())[0]; return (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname); }")
         for needed in ['/index.html', '/app.js', '/engine.js', '/zip.js', '/style.css', '/manifest.webmanifest'] + [f'/meta/{n}.js' for n in 'index policy bytes exif xmp iptc jpeg png webp model select audit'.split()]:
             check(needed in cached, f'{needed} not cached')
@@ -82,7 +82,7 @@ with sync_playwright() as p:
         page.wait_for_function("() => !!navigator.serviceWorker.controller")
         state = page.evaluate(state_js)
         check('rc-test2' in state['header'], state)
-        check(state['caches'] == ['image-tools-v1.1.0-rc-test2'], state)
+        check(state['caches'] == [f'image-tools-{VERSION}-rc-test2'], state)
         check(not state['update'] and state['waiting'] is None, state)
         check(page.locator('#selection').inner_text() == '', 'selection should be reset after update')
 

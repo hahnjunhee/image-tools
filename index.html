@@ -14,7 +14,7 @@
 </head>
 <body>
 <main>
-<header><div><h1>Image Tools</h1><p>v1.1</p></div><button id="install" hidden>앱 설치</button><button id="updateApp" hidden>업데이트</button></header>
+<header><div><h1>Image Tools</h1><p>v1.1.1</p></div><button id="install" hidden>앱 설치</button><button id="updateApp" hidden>업데이트</button></header>
 <section class="panel drop" id="drop">
 <label for="files">이미지 선택</label><input type="file" id="files" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple>
 <p>JPG, PNG, WebP · 이 기기에서만 처리</p>
@@ -27,8 +27,9 @@
 <label><input type="radio" name="mode" value="each">장당 제한</label>
 <label><input type="radio" name="mode" value="total">전체 제한</label>
 </div><div id="limit" hidden><label>최대 용량 <input id="size" type="number" min="0.001" step="any" value="500" disabled></label> <select id="unit" aria-label="용량 단위"><option>KB</option><option>MB</option></select></div></fieldset>
-<details><summary>파일명 변경</summary><label>공통 이름 <input id="prefix" type="text" maxlength="64" placeholder="예: 여행"></label><p>입력하면 여행-01.webp처럼 번호를 붙입니다.</p></details>
-<details id="advanced"><summary>고급 설정</summary><label>출력 형식 <select id="format"><option value="">프리셋 기본</option><option value="image/webp">WebP</option><option value="image/jpeg">JPG</option></select></label>
+<details open><summary>파일명 변경</summary><label><span id="nameLabel">파일 이름</span> <input id="prefix" type="text" maxlength="96" placeholder="원본 이름 사용" aria-describedby="namePreview"></label><p id="namePreview"></p></details>
+<fieldset id="outputFormat"><legend>출력 형식</legend><label><input type="checkbox" id="webp"> WebP로 저장</label></fieldset>
+<details id="advanced"><summary>고급 설정</summary>
 <label>긴 변 최대 <input type="number" id="side" min="64" max="4096" placeholder="자동"> px</label>
 <p>메타데이터는 개인정보 설정에 따라 제거하거나 유지합니다. JPG의 투명 영역은 흰색으로 채웁니다.</p></details>
 <details id="privacy"><summary>개인정보 설정 · <span id="privacyCount"></span></summary><div id="privacyPresets" hidden><button type="button" data-privacy="default">기본 보호</button><button type="button" data-privacy="strong">강화 보호</button><button type="button" data-privacy="all">전체 제거</button></div><div id="privacyGrid"></div><div class="privacy-actions"><button type="button" data-privacy="default">기본값</button><button type="button" data-privacy="all">전체 선택</button><button type="button" data-privacy="none">전체 해제</button></div><p>체크한 항목을 제거합니다. 일부 유지 정보는 형식에 따라 보존되지 않을 수 있습니다.</p></details></form>

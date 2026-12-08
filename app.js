@@ -3,9 +3,9 @@ import { compress } from './engine.js';
 import { zip } from './zip.js';
 
 const presets = [
-  ['일반 사진', 2048, .85, 1000, .60, 'jpeg'],
-  ['공유·웹', 1600, .75, 640, .45, 'webp'],
-  ['서류·증빙', 4000, .90, 1, .68, 'jpeg'],
+  ['일반 사진', 2048, .85, 1000, .60],
+  ['공유·웹', 1600, .75, 640, .45],
+  ['서류·증빙', 4000, .90, 1, .68],
 ];
 const el = id => document.getElementById(id);
 const form = el('settings');
@@ -56,9 +56,27 @@ function resetResults() {
   el('retryPanel').hidden = true;
   el('selectedSummary').textContent = '';
 }
+const outputType = () => el('webp').checked ? 'image/webp' : 'image/jpeg';
+const extensionFor = type => ({'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp'})[type] || '';
+const originalStem = file => safeName(file.name.replace(/\.[^.]+$/, '')) || 'image';
+function outputStem(file, index) {
+  const name = safeName(el('prefix').value);
+  if (!name) return originalStem(file);
+  return files.length > 1 ? name + '-' + String(index + 1).padStart(2, '0') : name;
+}
+function renderNamePreview() {
+  if (!files.length) { el('namePreview').textContent = ''; return; }
+  const original = form.elements.preset.value === '3';
+  const extension = original ? extensionFor(files[0].type) : extensionFor(outputType());
+  el('namePreview').textContent = '저장 파일 ' + outputStem(files[0], 0) + extension +
+    (files.length > 1 ? ' 외 ' + (files.length - 1) + '장' : '');
+}
 function updateSettings() {
   renderPrivacy();
   const original = form.elements.preset.value === '3';
+  el('outputFormat').hidden = original;
+  el('webp').disabled = original;
+  renderNamePreview();
   el('compression').hidden = original;
   el('advanced').hidden = original;
   for(const control of el('advanced').querySelectorAll('input,select'))control.disabled=original;
@@ -66,12 +84,12 @@ function updateSettings() {
   el('run').textContent=original?'원본 처리':'압축 시작';
   if (original) { el('policy').textContent = '원본 유지 · 재인코딩 없음'; resetResults(); el('run').disabled = !files.length; return; }
   el('run').disabled = !files.length;
-  const [, side, quality, , , format] = presets[form.elements.preset.value];
+  const [, side, quality] = presets[form.elements.preset.value];
   el('limit').hidden = form.elements.mode.value === 'auto';
   el('size').disabled = el('limit').hidden;
   el('policy').textContent = '긴 변 최대 ' + (el('side').value || side) +
     ' px · 시작 화질 ' + Math.round(quality * 100) + '% · ' +
-    (el('format').value.split('/')[1] || format).replace('jpeg', 'jpg').toUpperCase();
+    extensionFor(outputType()).slice(1).toUpperCase();
   resetResults();
 }
 form.addEventListener('input', event=>{if(!el('privacy').contains(event.target))updateSettings();else resetResults();});
@@ -80,6 +98,9 @@ updateSettings();
 function select(list) {
   if (busy) return;
   files = Array.from(list).slice(0, 50);
+  el('nameLabel').textContent = files.length > 1 ? '공통 이름' : '파일 이름';
+  el('prefix').value = files.length === 1 ? originalStem(files[0]) : '';
+  renderNamePreview();
   resetResults();
   el('run').disabled = !files.length;
   el('selection').textContent = files.length ? files.length + '장 · ' + sizeLabel(total(files)) +
@@ -121,7 +142,7 @@ function lock(value) {
   el('run').disabled = value || !files.length;
   el('save').disabled = value || !output.some(x=>x.selected);
   for (const control of form.elements) {
-    control.disabled = value || (form.elements.preset.value==='3'&&(el('advanced').contains(control)||el('compression').contains(control))) || (control === el('size') && el('limit').hidden);
+    control.disabled = value || (form.elements.preset.value==='3'&&(el('advanced').contains(control)||el('compression').contains(control)||el('outputFormat').contains(control))) || (control === el('size') && el('limit').hidden);
   }
 }
 form.addEventListener('submit', async event => {
@@ -129,14 +150,13 @@ form.addEventListener('submit', async event => {
   if (busy || !files.length) return;
   resetResults();
   const index=Number(form.elements.preset.value);
-  const [, side, quality, minSide, minQuality, format] = presets[index] || presets[0];
+  const [, side, quality, minSide, minQuality] = presets[index] || presets[0];
   const policy = { original:index===3, metaPolicy:createPolicy(['general','share','document','original'][index],{remove:Object.fromEntries(CATEGORIES.map((key,i)=>[key,privacyState[index][i]]))}), returnCandidate:true, side: Number(el('side').value) || side, quality, minSide, minQuality,
-    type: el('format').value || 'image/' + format,
+    type: outputType(),
     ...(form.elements.preset.value === '2' ? {maxPixels:6000000,minPixels:1500000,minShort:800} : {}) };
   const mode = index===3?'auto':form.elements.mode.value;
   const limit = mode === 'auto' ? Infinity : Math.floor(Number(el('size').value) *
     (el('unit').value === 'MB' ? 1000000 : 1000));
-  const prefix = safeName(el('prefix').value);
   const names = new Set();
   batch = {policy,mode,limit};
   el('results').hidden = false;
@@ -149,9 +169,8 @@ form.addEventListener('submit', async event => {
       try {
         const result = await compress(file, policy, budget);
         const {blob,width,height,overLimit}=result;
-        const stem = prefix ? prefix + '-' + String(index + 1).padStart(2, '0') :
-          safeName(file.name.replace(/\.[^.]+$/, '')) || 'image';
-        const extension = blob.type === 'image/jpeg' ? '.jpg' : blob.type==='image/png'?'.png':'.webp';
+        const stem = outputStem(file, index);
+        const extension = extensionFor(blob.type);
         let name = stem + extension, duplicate = 2;
         while (names.has(name.toLowerCase())) name = stem + '-' + duplicate++ + extension;
         names.add(name.toLowerCase());
