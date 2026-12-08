@@ -135,9 +135,26 @@ with sync_playwright() as p:
         check(name == 'renamed.webp' and Image.open(io.BytesIO(data)).format == 'WEBP', name)
         ctx.close()
 
+    @T.case('Each filename downloads its own JPEG independently of ZIP selection')
+    def _():
+        ctx, page = fresh()
+        run(page, [file('first.jpg', jpeg_bytes(300, 200)), file('second.jpg', jpeg_bytes(200, 300))])
+        page.get_by_role('checkbox', name='first.jpg 일괄 저장에 포함').uncheck()
+        for name in ['first.jpg', 'second.jpg']:
+            with page.expect_download() as downloaded:
+                page.get_by_role('button', name=name + ' 다운로드').click()
+            assert downloaded.value.suggested_filename == name
+            with Image.open(downloaded.value.path()) as image:
+                assert image.format == 'JPEG'
+        check(page.locator('#save').inner_text() == '1 / 2장 저장')
+        page.get_by_role('checkbox', name='first.jpg 일괄 저장에 포함').check()
+        members, _ = zip_members(save(page)[1])
+        check(set(members) == {'first.jpg', 'second.jpg'})
+        ctx.close()
+
     # ------------------------------------------------------------------ over-limit flow and retries
     def table(page):
-        return page.locator('#items li > label').all_inner_texts()
+        return page.locator('#items .result-file').all_inner_texts()
 
     @T.case('Over-limit candidate: partial save needs confirmation, include checkbox, selection counts')
     def _():
@@ -370,7 +387,7 @@ with sync_playwright() as p:
             page.set_viewport_size({'width': width, 'height': 800})
             page.evaluate("for (const id of ['advanced','privacy']) document.getElementById(id).open = true; document.querySelector('details:not([id])').open = true")
             page.locator('input[name=mode][value=each]').evaluate('e => e.click()')
-            bad = page.evaluate("""() => [...document.querySelectorAll('summary,select,button,input:not([type=radio]):not([type=checkbox]):not([type=file]),#items label,#retryPanel>label,#privacyGrid label,.presets label,.modes label')]
+            bad = page.evaluate("""() => [...document.querySelectorAll('summary,select,button,input:not([type=radio]):not([type=checkbox]):not([type=file]),#items .result-file,#retryPanel>label,#privacyGrid label,.presets label,.modes label')]
               .filter(e => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && !e.closest('[hidden]') && (r.height < 43.5 || r.width < 43.5); })
               .map(e => (e.id || e.tagName) + ':' + (e.textContent || '').trim().slice(0, 12) + ' ' + Math.round(e.getBoundingClientRect().width) + 'x' + Math.round(e.getBoundingClientRect().height))""")
             small += [f'{width}px {b}' for b in bad]

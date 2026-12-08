@@ -191,11 +191,30 @@ function renderResults() {
   el('items').replaceChildren();
   for(const result of output){
     const item=addLine('items','');
-    const label=document.createElement('label');
-    const check=Object.assign(document.createElement('input'),{type:'checkbox',checked:result.selected,disabled:busy});
-    check.addEventListener('change',()=>{result.selected=check.checked;renderResults();});
-    label.append(check,' '+result.name+' · '+sizeLabel(result.blob.size)+(result.width?' · '+result.width+' × '+result.height:'')+(result.overLimit?' · 기준 초과':''));
-    item.append(label);
+    const row = document.createElement('div');
+    row.className = 'result-file';
+    const check = Object.assign(document.createElement('input'), {type:'checkbox', checked:result.selected, disabled:busy});
+    check.setAttribute('aria-label', result.name + ' 일괄 저장에 포함');
+    check.addEventListener('change', () => { result.selected = check.checked; renderResults(); });
+    const filename = Object.assign(document.createElement('button'), {
+      type:'button', className:'file-download', textContent:result.name, disabled:busy,
+    });
+    filename.setAttribute('aria-label', result.name + ' 다운로드');
+    filename.addEventListener('click', async () => {
+      if (busy) return;
+      if (result.overLimit && !confirm(result.name + ' · 용량 기준 초과. 저장할까요?')) return;
+      await saveResults([result]);
+      el('items').querySelectorAll('.file-download')[output.indexOf(result)]?.focus();
+    });
+    const info = document.createElement('span');
+    info.textContent = sizeLabel(result.blob.size) +
+      (result.width ? ' · '+result.width+' × '+result.height : '') +
+      (result.overLimit ? ' · 기준 초과' : '');
+    const selection = document.createElement('label');
+    selection.className = 'file-selection';
+    selection.append(check);
+    row.append(selection, filename, info);
+    item.append(row);
     if(result.report?.warnings?.some(w=>w.code==='webp-fallback')){const warning=document.createElement('p');warning.className='format-warning';warning.textContent='WebP 미지원 · JPG로 저장';item.append(warning);}
     if(result.report){const detail=document.createElement('details');const summary=document.createElement('summary');summary.textContent='메타데이터 · 제거 '+result.report.removed.length+' · 유지 '+result.report.kept.length+' · 보존 실패 '+result.report.preservationFailed.length;detail.append(summary);for(const entry of result.report.items){const p=document.createElement('p');p.textContent=entry.label+' · '+({'removed':'제거','kept':'유지','not-present':'없음','preservation-failed':'보존 실패','verification-failed':'검증 실패'}[entry.outcome]||entry.outcome)+(entry.detail?' · '+entry.detail:'');detail.append(p);}for(const w of [...result.report.warnings,...result.report.special]){const p=document.createElement('p');p.textContent=w.message||w.kind+' · '+w.action;detail.append(p);}item.append(detail);}
   }
@@ -232,15 +251,29 @@ el('retry').addEventListener('click',async()=>{
     }
   }finally{lock(false);renderResults();}
 });
-el('save').addEventListener('click',async()=>{
-  const selected=output.filter(x=>x.selected);
-  if(busy||!selected.length)return;
-  const over=selected.some(x=>x.overLimit)||(batch?.mode==='total'&&total(selected.map(x=>x.blob))>batch.limit);
-  if((over||selected.length!==files.length)&&!confirm('저장 '+selected.length+'/'+files.length+'장'+(over?' · 용량 기준 초과 포함':'')+'. 계속할까요?'))return;
+async function saveResults(selected) {
   lock(true);
-  try{for(const x of selected){const audit=auditFile(new Uint8Array(await x.blob.arrayBuffer()),x.metaPolicy,x.expect);if(!audit.pass)throw Error('최종 개인정보 감사 실패: '+x.name);}if(selected.length===1)download(selected[0].blob,selected[0].name);else download(await zip(selected),'image-tools.zip');}
-  catch(error){addLine('errors','저장 차단: '+error.message);}
-  finally{lock(false);renderResults();}
+  renderResults();
+  try {
+    for (const result of selected) {
+      const audit = auditFile(new Uint8Array(await result.blob.arrayBuffer()), result.metaPolicy, result.expect);
+      if (!audit.pass) throw Error('최종 개인정보 감사 실패: '+result.name);
+    }
+    if (selected.length === 1) download(selected[0].blob, selected[0].name);
+    else download(await zip(selected), 'image-tools.zip');
+  } catch (error) {
+    addLine('errors', '저장 차단: '+error.message);
+  } finally {
+    lock(false);
+    renderResults();
+  }
+}
+el('save').addEventListener('click', async () => {
+  const selected = output.filter(x => x.selected);
+  if (busy || !selected.length) return;
+  const over = selected.some(x => x.overLimit) || (batch?.mode === 'total' && total(selected.map(x => x.blob)) > batch.limit);
+  if ((over || selected.length !== files.length) && !confirm('저장 '+selected.length+'/'+files.length+'장'+(over?' · 용량 기준 초과 포함':'')+'. 계속할까요?')) return;
+  await saveResults(selected);
 });
 
 let installEvent;

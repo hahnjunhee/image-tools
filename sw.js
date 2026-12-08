@@ -1,5 +1,5 @@
 const prefix = 'image-tools-';
-const version = prefix + 'v1.1.2';
+const version = prefix + 'v1.1.3';
 const shell = ['index.html', 'style.css', 'app.js', 'engine.js', 'zip.js',
   ...['index','policy','bytes','exif','xmp','iptc','jpeg','png','webp','model','select','audit'].map(n=>'meta/'+n+'.js'), 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const scope = self.registration.scope;

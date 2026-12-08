@@ -233,7 +233,7 @@ def run(page, files=None):
 
 
 def items(page):
-    return page.locator('#items li > label').all_inner_texts()
+    return page.locator('#items .result-file').all_inner_texts()
 
 
 def errors(page):
