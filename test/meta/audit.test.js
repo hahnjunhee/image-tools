@@ -32,6 +32,25 @@ test('audit catches leaked values by raw byte search even outside known containe
   assert.ok(codes(M.auditFile(leak, full(), r.expect)).includes('probe-leak'));
 });
 
+test('empty GPS rationals do not cause a false leak in JPEG padding', () => {
+  const policy = M.createPolicy('share');
+  const plain = fixture('plain.jpg');
+  const gps = jpegSeg(0xe1, cat(enc('Exif\0\0'), tiff([], [], [
+    [2, 5, 3, new Uint8Array(24)],
+    [6, 5, 1, new Uint8Array(8)],
+  ])));
+  const source = jpegInsert(plain, gps);
+  const extracted = M.extractKeepSet(source, policy);
+  assert.equal(extracted.ok, true);
+  assert.equal(extracted.keepSet.found.location, true);
+  const padded = jpegInsert(plain, jpegSeg(0xe2, cat(enc('ICC_PROFILE\0'), Uint8Array.of(1, 1), new Uint8Array(24))));
+  const result = M.insertKeepSet(padded, extracted.keepSet, policy);
+  assert.equal(result.ok, true, JSON.stringify(result.report?.verificationFailed));
+  assert.equal(M.auditFile(result.bytes, policy, result.expect).pass, true);
+  const restored = M.auditFile(jpegInsert(result.bytes, gps), policy, result.expect);
+  assert.ok(codes(restored).includes('removed-category-present'));
+});
+
 test('audit detects changed image data, orientation and ICC in lossless mode', () => {
   const src = fixture('rich.jpg');
   const r = M.applyOriginal(src, full());

@@ -68,6 +68,8 @@ function buildProbes(model, items, policy, keptBlob) {
   const icc = concat(model.icc || []);
   for (const it of items) {
     if (!it.probe || !policy.remove[it.category]) continue;
+    // Zero-filled placeholders can also occur in ordinary container padding.
+    if (it.probe.every((byte) => byte === 0)) continue;
     if (keptBlob.length && indexOfBytes(keptBlob, it.probe) >= 0) continue;
     if (icc.length && indexOfBytes(icc, it.probe) >= 0) continue;
     if (!probes.some((p) => p.category === it.category && p.bytes.length === it.probe.length && indexOfBytes(p.bytes, it.probe) === 0)) probes.push({ category: it.category, bytes: it.probe });
