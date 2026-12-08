@@ -33,6 +33,7 @@ with sync_playwright() as p:
 
     @T.case('First visit: service worker installs, no update button, shell fully cached, installable manifest')
     def _():
+        page.evaluate('() => navigator.serviceWorker.ready.then(() => true)')
         page.reload(); page.wait_for_function('() => !!navigator.serviceWorker.controller')
         state = page.evaluate(state_js)
         check(not state['update'], 'update button shown on first install')
