@@ -24,7 +24,7 @@ def publish(tag):
     site.edit('sw.js', f"prefix + '{current}'", f"prefix + '{VERSION}-{tag}'")
     index = open(os.path.join(site.dir, 'index.html'), encoding='utf-8').read()
     marker = re.search(r'<p>(v[0-9][^<]*)</p>', index).group(1)
-    site.edit('index.html', f'<p>{marker}</p>', f'<p>v{VERSION} {tag}</p>')
+    site.edit('index.html', f'<p>{marker}</p>', f'<p>{VERSION} {tag}</p>')
 
 
 with sync_playwright() as p:
