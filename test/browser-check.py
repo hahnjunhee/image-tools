@@ -385,15 +385,15 @@ with sync_playwright() as p:
         check('제외하고 저장' not in note and '개인정보 설정' in note, note)
         ctx.close(); return note
 
-    @T.case('#4 L2 / decisions: release-candidate labels, compression menu stays top-level, ZIP date policy unchanged')
+    @T.case('#4 L2 / decisions: release version, cache name and top-level compression menu')
     def _():
         ctx, page = fresh()
         header = page.locator('header p').inner_text()
-        check('개발판' not in header and '검증판' in header, header)
+        check(header.startswith('v') and all(part.isdigit() for part in header[1:].split('.')), header)
         check(page.evaluate("caches.keys()") is not None)
         page.wait_for_function("navigator.serviceWorker.controller || caches.keys().then(k => k.length > 0)")
         names = page.evaluate("caches.keys()")
-        check(names and all('dev' not in n for n in names), names)
+        check('image-tools-' + header in names, names)
         check(page.locator('#advanced #compression').count() == 0 and page.locator('#compression').count() == 1)
         ctx.close()
 
