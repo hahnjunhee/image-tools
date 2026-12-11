@@ -28,7 +28,7 @@ async function verifyFormat(file) {
   throw Error('JPG, PNG, WebP 이미지만 처리할 수 있습니다');
 }
 
-export async function compress(file, policy, limit = Infinity) {
+async function recompress(file, policy, limit) {
   if (file.size > 40_000_000) throw Error('원본 파일이 40 MB를 초과합니다');
   const source = new Uint8Array(await file.arrayBuffer());
   const metaPolicy = policy.metaPolicy || M.createPolicy('share');
@@ -107,4 +107,22 @@ export async function compress(file, policy, limit = Infinity) {
     bitmap.close();
     canvas.width = canvas.height = 0;
   }
+}
+
+// 다시 압축한 결과가 원본 이상으로 커지면, 화소는 그대로 두고 메타데이터만 정책대로 제거한 원본을 쓴다.
+// 조건: 원본(제거 후)이 제한 이하이고, 재압축 결과보다 크지 않고, 원본 형식이 요청한 출력 형식과 같을 때만.
+// 형식이 다르면 사용자가 고른 출력 형식(JPG/WebP)을 우선하므로 대체하지 않는다.
+export function preferOriginal(encodedSize, stripped, limit = Infinity, wantedType = '') {
+  return Boolean(stripped?.ok) && 'image/' + stripped.format === wantedType && stripped.bytes.length <= limit && stripped.bytes.length <= encodedSize;
+}
+
+export async function compress(file, policy, limit = Infinity) {
+  const result = await recompress(file, policy, limit);
+  if (policy.original || result.blob.size < file.size) return result;
+  const metaPolicy = result.metaPolicy;
+  const stripped = M.applyOriginal(new Uint8Array(await file.arrayBuffer()), metaPolicy);
+  if (!preferOriginal(result.blob.size, stripped, limit, policy.type)) return result;
+  const report = stripped.report;
+  report.warnings.push({ code: 'kept-original', message: '다시 압축하면 원본보다 커져 화소는 그대로 두고 메타데이터만 정리했습니다' });
+  return { blob: new Blob([stripped.bytes], { type: 'image/' + stripped.format }), report, expect: stripped.expect, metaPolicy, overLimit: false };
 }

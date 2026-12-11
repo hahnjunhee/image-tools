@@ -423,6 +423,30 @@ with sync_playwright() as p:
         check(info['stacked'] and info['selW'] >= info['rowW'] - 2 and not info['overflow'], info)
         ctx.close()
 
+    @T.case('#8: a re-encode that would grow a same-format JPEG keeps the pixels, strips metadata and warns; other formats follow the chosen output')
+    def _():
+        ctx, page = fresh()
+        low = jpeg_bytes(1200, 900, 8, .35, 30)                      # already low quality: re-encoding at the general preset's 0.85 grows it
+        set_preset(page, 0)
+        run(page, file('low.jpg', low))
+        check(not page.locator('#save').is_disabled(), errors(page))
+        name, out = save(page)
+        check(name == 'low.jpg' and len(out) <= len(low), f'{name}: {len(low)} -> {len(out)}')
+        check(same_pixels(low, out), 'pixels must be untouched')
+        found = present(out)
+        check(not found['location'] and not found['deviceId'], found)   # general preset removes location and device id
+        check('원본 화소 유지' in ' '.join(page.locator('#items .format-warning').all_inner_texts()), page.locator('#items').inner_text())
+        # a per-image limit the original already meets behaves the same
+        set_mode(page, 'each', 900); run(page)
+        check(len(save(page)[1]) <= 900000, 'limit must still hold')
+        # requested output format wins: a small WebP is still re-encoded to JPG on the share preset (default JPG)
+        set_preset(page, 1); set_mode(page, 'auto')
+        run(page, file('x.webp', webp_bytes(200, 100)))
+        _, out2 = save(page)
+        check(out2[:3] == b'\xff\xd8\xff', 'share preset must still output JPG for a WebP source')
+        check(not [e for e in page.errors if 'favicon' not in e and '404' not in e], page.errors)
+        ctx.close()
+
     # ------------------------------------------------------------------ errors
     @T.case('No uncaught page errors or console errors across a normal session')
     def _():
