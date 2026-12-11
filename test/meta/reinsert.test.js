@@ -112,3 +112,11 @@ test('too-large and malformed keepSet are programming errors', () => {
   assert.throws(() => M.insertKeepSet(fixture('plain.jpg'), {}, M.createPolicy('general')));
   assert.throws(() => M.estimateOverhead({ v: 1 }, 'gif'));
 });
+
+test('source dimensions are available before decoding JPEG, PNG and WebP', () => {
+  for (const name of ['plain.jpg', 'rich.jpg', 'plain.png', 'plain.webp', 'rich.webp', 'rich-lossy.webp']) {
+    const source = M.extractKeepSet(fixture(name), M.createPolicy('share'));
+    assert.equal(source.ok, true, name);
+    assert.deepEqual([source.width, source.height], [48, 32], name);
+  }
+});

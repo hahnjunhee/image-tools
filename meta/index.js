@@ -273,7 +273,7 @@ export function extractKeepSet(input, policy) {
     probes: buildProbes(model, items, policy, keptBlob), warnings: [...sel.warnings, ...model.warnings], special, timezone: sel.timezone,
   };
   const report = makeReport({ policy, format: model.format, items, sel, special });
-  return { ok: true, keepSet, report };
+  return { ok: true, keepSet, report, width: model.parsed.width, height: model.parsed.height };
 }
 
 function buildBlocks(ks, format) {

@@ -67,7 +67,11 @@ export function parseJpeg(bytes) {
       return bad('unsupported', 'marker', `지원하지 않는 JPEG 마커(0x${marker.toString(16)})입니다`);
     } else if (!validTech(marker, bytes.subarray(o + 2, segEnd))) {
       return bad('corrupt', 'segment-shape', 'JPEG 구조 세그먼트가 올바르지 않습니다');
-    } else if (isSof(marker)) { sawSof = true; seg.kind = 'sof'; }
+    } else if (isSof(marker)) {
+      sawSof = true; seg.kind = 'sof';
+      res.height = u16(bytes, seg.payloadStart + 1);
+      res.width = u16(bytes, seg.payloadStart + 3);
+    }
     else if (marker === 0xda) {
       if (!sawSof) return bad('corrupt', 'no-sof', 'JPEG 프레임 헤더가 없습니다');
       sawSos = true; seg.kind = 'sos';

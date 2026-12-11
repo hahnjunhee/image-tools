@@ -30,6 +30,8 @@ export function parsePng(bytes) {
     if (res.chunks.length === 0 && type !== 'IHDR') return bad('corrupt', 'ihdr', 'PNG IHDR이 첫 청크가 아닙니다');
     if (type === 'IHDR') {
       if (len !== 13) return bad('corrupt', 'ihdr', 'PNG IHDR이 올바르지 않습니다');
+      res.width = u32(bytes, chunk.dataStart);
+      res.height = u32(bytes, chunk.dataStart + 4);
       res.tech.bitDepth = bytes[o + 16]; res.tech.colorType = bytes[o + 17];
       if (res.tech.colorType === 4 || res.tech.colorType === 6) res.tech.alpha = true;
     } else if (type === 'IDAT') sawIdat = true;

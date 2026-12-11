@@ -5,8 +5,12 @@ export function planImageResize(width, height, max = 1600) {
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
-async function verifyFormat(file) {
-  const view = new DataView(await file.arrayBuffer());
+function checkPixelLimit(width, height) {
+  if (width * height > 40_000_000) throw Error('원본이 4,000만 화소를 초과합니다');
+}
+
+function verifyFormat(source) {
+  const view = new DataView(source.buffer, source.byteOffset, source.byteLength);
   if (view.byteLength < 12) throw Error('지원하지 않거나 손상된 파일');
   if (view.getUint16(0) === 0xffd8) return;
   if (view.getUint32(0) === 0x89504e47 && view.getUint32(4) === 0x0d0a1a0a) {
@@ -39,7 +43,8 @@ async function recompress(file, policy, limit) {
   }
   const ks=M.extractKeepSet(source,metaPolicy);
   if(!ks.ok)throw Error(ks.message);
-  await verifyFormat(file);
+  verifyFormat(source);
+  checkPixelLimit(ks.width, ks.height);
   let bitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -48,7 +53,7 @@ async function recompress(file, policy, limit) {
   }
   const canvas = document.createElement('canvas');
   try {
-    if (bitmap.width * bitmap.height > 40_000_000) throw Error('원본이 4,000만 화소를 초과합니다');
+    checkPixelLimit(bitmap.width, bitmap.height);
     const longest = Math.max(bitmap.width, bitmap.height), shortest = Math.min(bitmap.width, bitmap.height);
     const maxByPixels = policy.maxPixels ? Math.floor(longest * Math.sqrt(policy.maxPixels / (bitmap.width * bitmap.height))) : longest;
     let side = Math.min(policy.side, longest, maxByPixels);

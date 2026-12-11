@@ -42,11 +42,13 @@ with sync_playwright() as p:
             run(page, file('big.jpg', data))
             seconds = time.time() - started
             check(not page.locator('#save').is_disabled(), f'preset {preset}: {errors(page)}')
-            row = items(page)[0]
-            size = kb(row); width, height = [int(x) for x in row.split(' · ')[2].split(' × ')]
-            check(size <= 500000 and max(width, height) <= bound, row)
-            check(seconds < LIMIT_SECONDS, f'{seconds:.1f}s')
             stats = page.evaluate(STATS)
+            _, saved = save(page)
+            size = len(saved)
+            with Image.open(io.BytesIO(saved)) as image:
+                width, height = image.size
+            check(size <= 500000 and max(width, height) <= bound, (size, width, height))
+            check(seconds < LIMIT_SECONDS, f'{seconds:.1f}s')
             long = sorted(stats['long'])
             notes.append(f'p{preset}: {seconds:.1f}s, longest main-thread block {int(long[-1]) if long else 0}ms, {len(long)} long tasks, peak JS heap {stats["heapMB"]}MB, {width}x{height} {size / 1000:.0f}KB')
             check(not [e for e in page.errors if '404' not in e], page.errors)
@@ -68,8 +70,14 @@ with sync_playwright() as p:
     @T.case('Limits: >40 megapixels and >40 MB files are refused with a message, nothing saved')
     def _():
         ctx, page = open_page(browser, URL); set_preset(page, 0)
+        page.evaluate("""() => {
+          window.decodeCalls = 0;
+          const decode = window.createImageBitmap;
+          window.createImageBitmap = (...args) => { window.decodeCalls++; return decode(...args); };
+        }""")
         run(page, file('huge.jpg', big_jpeg(8000, 6000, 60, 64)))
         check('4,000만 화소' in errors(page) and page.locator('#save').is_disabled(), errors(page))
+        check(page.evaluate('window.decodeCalls') == 0, 'oversized JPEG reached the decoder')
         padded = big_jpeg(1000, 800) + b'\x00' * 41_000_000
         run(page, file('fat.jpg', padded))
         check('40 MB' in errors(page) and page.locator('#save').is_disabled(), errors(page))
