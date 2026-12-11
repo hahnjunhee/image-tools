@@ -23,17 +23,15 @@ test('writes ZIP directory and CRC for UTF-8 filename', async () => {
   assert.equal(new TextDecoder().decode(bytes.slice(offset + 46, -22)), '여행.jpg');
 });
 
-test('prefers the metadata-stripped original only when it fits the limit, is no larger than the re-encode, and matches the requested format', () => {
+test('prefers the metadata-stripped original only when it fits the limit and is no larger than the re-encode (any source format)', () => {
   const stripped = (bytes, format = 'jpeg') => ({ ok: true, format, bytes: new Uint8Array(bytes) });
-  const JPG = 'image/jpeg';
-  assert.equal(preferOriginal(150, stripped(100), Infinity, JPG), true);
-  assert.equal(preferOriginal(150, stripped(100), 100, JPG), true);    // limit is inclusive
-  assert.equal(preferOriginal(150, stripped(100), 99, JPG), false);    // original exceeds the limit
-  assert.equal(preferOriginal(100, stripped(100), 500, JPG), true);    // equal size keeps the original
-  assert.equal(preferOriginal(90, stripped(100), 500, JPG), false);    // re-encode is smaller
-  assert.equal(preferOriginal(150, stripped(100, 'webp'), 500, JPG), false); // requested JPG: never hand back a WebP
-  assert.equal(preferOriginal(150, stripped(100, 'png'), 500, JPG), false);
-  assert.equal(preferOriginal(150, stripped(100, 'webp'), 500, 'image/webp'), true);
-  assert.equal(preferOriginal(150, { ok: false }, 500, JPG), false);   // special data the metadata engine refuses
-  assert.equal(preferOriginal(150, undefined, 500, JPG), false);
+  assert.equal(preferOriginal(150, stripped(100), Infinity), true);
+  assert.equal(preferOriginal(150, stripped(100), 100), true);          // limit is inclusive
+  assert.equal(preferOriginal(150, stripped(100), 99), false);          // original exceeds the limit
+  assert.equal(preferOriginal(100, stripped(100), 500), true);          // equal size keeps the original
+  assert.equal(preferOriginal(90, stripped(100), 500), false);          // re-encode is smaller
+  assert.equal(preferOriginal(150, stripped(100, 'webp'), 500), true);  // format differs from the requested one: smaller wins
+  assert.equal(preferOriginal(150, stripped(100, 'png'), 500), true);
+  assert.equal(preferOriginal(150, { ok: false }, 500), false);         // special data the metadata engine refuses
+  assert.equal(preferOriginal(150, undefined, 500), false);
 });

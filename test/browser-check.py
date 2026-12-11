@@ -113,7 +113,8 @@ with sync_playwright() as p:
         run(page, [file('사진.jpg', jpeg_bytes(300, 200)), file('사진.png', png_bytes(200, 100)), file('깨짐.jpg', b'broken'), file('x.webp', webp_bytes(200, 100))])
         check('처리 실패 1장' in page.locator('#report').inner_text(), page.locator('#report').inner_text())
         members, archive = zip_members(save(page)[1])
-        check(sorted(members) == ['x.jpg', '사진-2.jpg', '사진.jpg'], sorted(members))
+        # x.webp is smaller than its JPG re-encode, so it keeps its own format (#8); the PNG still becomes JPG and collides with 사진.jpg
+        check(sorted(members) == ['x.webp', '사진-2.jpg', '사진.jpg'], sorted(members))
         check(all(i.date_time == (1980, 1, 1, 0, 0, 0) for i in archive.infolist()), 'ZIP must keep the neutral 1980-01-01 date (no source time)')
         ctx.close()
 
@@ -423,7 +424,7 @@ with sync_playwright() as p:
         check(info['stacked'] and info['selW'] >= info['rowW'] - 2 and not info['overflow'], info)
         ctx.close()
 
-    @T.case('#8: a re-encode that would grow a same-format JPEG keeps the pixels, strips metadata and warns; other formats follow the chosen output')
+    @T.case('#8: a re-encode that would grow the image keeps the original pixels and format, strips metadata and warns')
     def _():
         ctx, page = fresh()
         low = jpeg_bytes(1200, 900, 8, .35, 30)                      # already low quality: re-encoding at the general preset's 0.85 grows it
@@ -435,15 +436,20 @@ with sync_playwright() as p:
         check(same_pixels(low, out), 'pixels must be untouched')
         found = present(out)
         check(not found['location'] and not found['deviceId'], found)   # general preset removes location and device id
-        check('원본 화소 유지' in ' '.join(page.locator('#items .format-warning').all_inner_texts()), page.locator('#items').inner_text())
+        check('원본 유지' in ' '.join(page.locator('#items .format-warning').all_inner_texts()), page.locator('#items').inner_text())
         # a per-image limit the original already meets behaves the same
         set_mode(page, 'each', 900); run(page)
         check(len(save(page)[1]) <= 900000, 'limit must still hold')
-        # requested output format wins: a small WebP is still re-encoded to JPG on the share preset (default JPG)
+        # option 2 of #8: the original format is kept even when it differs from the chosen output (small WebP on the JPG-default share preset)
         set_preset(page, 1); set_mode(page, 'auto')
-        run(page, file('x.webp', webp_bytes(200, 100)))
-        _, out2 = save(page)
-        check(out2[:3] == b'\xff\xd8\xff', 'share preset must still output JPG for a WebP source')
+        webp = webp_bytes(200, 100)
+        run(page, file('x.webp', webp))
+        name2, out2 = save(page)
+        check(name2 == 'x.webp' and out2[:4] == b'RIFF' and out2[8:12] == b'WEBP' and len(out2) <= len(webp), f'{name2}: {len(webp)} -> {len(out2)}')
+        check('형식 WebP 유지' in ' '.join(page.locator('#items .format-warning').all_inner_texts()), page.locator('#items').inner_text())
+        # a source whose re-encode is smaller still follows the chosen output format
+        run(page, file('big.png', png_bytes(900, 600, alpha=False)))
+        check(save(page)[1][:3] == b'\xff\xd8\xff', 'a PNG that shrinks as JPG must still be saved as JPG')
         check(not [e for e in page.errors if 'favicon' not in e and '404' not in e], page.errors)
         ctx.close()
 
