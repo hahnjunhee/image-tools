@@ -225,6 +225,22 @@ with sync_playwright() as p:
         check(page.locator('#retryPanel').is_visible())
         ctx.close()
 
+    @T.case('Total 310 KB admits both files in either order using the default quality floors')
+    def _():
+        blank = io.BytesIO()
+        Image.new('RGB', (1000, 750), 'white').save(blank, 'JPEG')
+        pair = [file('texture.jpg', jpeg_bytes(4000, 3000, detail=4, mix=.65)),
+                file('white.jpg', blank.getvalue())]
+        for order in (pair, pair[::-1]):
+            ctx, page = fresh()
+            set_preset(page, 0); set_mode(page, 'total', 310)
+            run(page, order)
+            check('기준 충족 2장' in page.locator('#report').inner_text(), items(page))
+            members, _ = zip_members(save(page)[1])
+            check(list(members) == [f['name'] for f in order], list(members))
+            check(sum(map(len, members.values())) <= 310000, 'ZIP members exceed total budget')
+            ctx.close()
+
     @T.case('Total limit retry: only over-limit images retried from the original, remaining budget respected')
     def _():
         ctx, page = fresh()

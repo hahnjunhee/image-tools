@@ -181,6 +181,18 @@ form.addEventListener('submit', async event => {
         addLine('errors', file.name + ' · ' + (policy.original && /꼬리|tail|모션/i.test(error.message)?'원본 유지 불가: 특수 이미지 또는 추가 데이터가 포함되어 있습니다. 일반 압축 모드를 선택하면 추가 데이터가 손실될 수 있습니다.':error.message));
       }
     }
+    if (mode === 'total') {
+      // Each rejected blob already satisfies this preset's quality and resolution floors.
+      // Fund smaller candidates first without decoding the originals again.
+      const candidates = output.filter(result => result.overLimit)
+        .sort((left, right) => left.blob.size - right.blob.size);
+      for (const result of candidates) {
+        if (result.blob.size > limit - used) break;
+        used += result.blob.size;
+        result.overLimit = false;
+        result.selected = true;
+      }
+    }
     renderResults();
   } finally {
     lock(false);renderResults();
