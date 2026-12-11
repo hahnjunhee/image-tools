@@ -215,6 +215,7 @@ function renderResults() {
     selection.append(check);
     row.append(selection, filename, info);
     item.append(row);
+    if(result.report?.warnings?.some(w=>w.code==='kept-original')){const warning=document.createElement('p');warning.className='format-warning';warning.textContent='재압축하면 커져 원본 화소 유지 · 메타데이터만 정리';item.append(warning);}
     if(result.report?.warnings?.some(w=>w.code==='webp-fallback')){const warning=document.createElement('p');warning.className='format-warning';warning.textContent='WebP 미지원 · JPG로 저장';item.append(warning);}
     if(result.report){const detail=document.createElement('details');const summary=document.createElement('summary');summary.textContent='메타데이터 · 제거 '+result.report.removed.length+' · 유지 '+result.report.kept.length+' · 보존 실패 '+result.report.preservationFailed.length;detail.append(summary);for(const entry of result.report.items){const p=document.createElement('p');p.textContent=entry.label+' · '+({'removed':'제거','kept':'유지','not-present':'없음','preservation-failed':'보존 실패','verification-failed':'검증 실패'}[entry.outcome]||entry.outcome)+(entry.detail?' · '+entry.detail:'');detail.append(p);}for(const w of [...result.report.warnings,...result.report.special]){const p=document.createElement('p');p.textContent=w.message||w.kind+' · '+w.action;detail.append(p);}item.append(detail);}
   }
